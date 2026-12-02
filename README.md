@@ -1,5 +1,8 @@
 # 🦋 Butterfly Classifier
 
+[![English](https://img.shields.io/badge/lang-English-blue.svg)](README.md)
+[![Українська](https://img.shields.io/badge/lang-Українська-yellow.svg)](README.ua.md)
+
 An educational deep learning project: upload a photo of a butterfly (or moth) and the app tells you which of 100 species it is, shows how confident it is, and highlights the parts of the image the model used to decide.
 
 **Stack:** PyTorch, torchvision, scikit-learn, Streamlit
