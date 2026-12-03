@@ -1,33 +1,22 @@
 """Grad-CAM: shows what the model is looking at."""
 import numpy as np
-import torch.nn.functional as F
-from matplotlib import cm
 from PIL import Image
+from pytorch_grad_cam import GradCAM
+from pytorch_grad_cam.utils.image import show_cam_on_image
+from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
 
 def grad_cam(model, layer, x, class_idx=None):
-    store = {}
-
-    def fwd_hook(_, __, out):
-        store["act"] = out
-        out.register_hook(lambda g: store.__setitem__("grad", g))
-
-    h = layer.register_forward_hook(fwd_hook)
+    """Returns a (H, W) float array in [0, 1] for the first image in the batch x."""
     model.eval()
-    model.zero_grad()
-    logits = model(x)
-    class_idx = int(logits.argmax(1)) if class_idx is None else class_idx
-    logits[0, class_idx].backward()
-    h.remove()
-
-    weights = store["grad"].mean(dim=(2, 3), keepdim=True)
-    cam = F.relu((weights * store["act"]).sum(1, keepdim=True))
-    cam = F.interpolate(cam, size=x.shape[-2:], mode="bilinear", align_corners=False)[0, 0]
-    cam = cam - cam.min()
-    return (cam / (cam.max() + 1e-8)).detach().cpu().numpy()
+    targets = None if class_idx is None else [ClassifierOutputTarget(class_idx)]
+    with GradCAM(model=model, target_layers=[layer]) as cam:
+        return cam(input_tensor=x, targets=targets)[0]
 
 
 def overlay(img: Image.Image, cam: np.ndarray, alpha=0.45):
     img = img.convert("RGB").resize(cam.shape[::-1])
-    heat = (cm.jet(cam)[..., :3] * 255).astype(np.uint8)
-    return Image.fromarray((np.array(img) * (1 - alpha) + heat * alpha).astype(np.uint8))
+    rgb = np.array(img, dtype=np.float32) / 255.0
+    return Image.fromarray(
+        show_cam_on_image(rgb, cam, use_rgb=True, image_weight=1 - alpha)
+    )
